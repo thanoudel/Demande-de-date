@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Une question...</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=Caveat:wght@500;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --ink:#2B1B2E;
+    --cream:#FFF6F0;
+    --coral:#F2637D;
+    --plum:#6B4E71;
+    --pink:#FFD9E8;
+    --gold:#FFC857;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{
+    height:100%;
+    width:100%;
+    overflow-x:hidden;
+    background:var(--cream);
+    font-family:'Outfit', sans-serif;
+    color:var(--ink);
+  }
+  body{
+    position:relative;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  /* ---------- background ambience ---------- */
+  #sky{
+    position:fixed;
+    inset:0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(255,217,232,0.6), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 85% 90%, rgba(242,99,125,0.18), transparent 60%),
+      var(--cream);
+    z-index:0;
+    overflow:hidden;
+  }
+  .drift{
+    position:absolute;
+    bottom:-10%;
+    font-size:22px;
+    opacity:0.35;
+    color:var(--coral);
+    animation:rise linear infinite;
+    user-select:none;
+  }
+  @keyframes rise{
+    from{ transform:translateY(0) rotate(0deg); opacity:0; }
+    10%{ opacity:0.4; }
+    90%{ opacity:0.3; }
+    to{ transform:translateY(-115vh) rotate(25deg); opacity:0; }
+  }
+
+  /* ---------- pages ---------- */
+  .page{
+    position:relative;
+    z-index:1;
+    width:100%;
+    min-height:100vh;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:32px;
+  }
+  .page.active{ display:flex; }
+
+  .card{
+    max-width:560px;
+    width:100%;
+    text-align:center;
+  }
+  .card.wide{ max-width:680px; }
+
+  .eyebrow{
+    font-family:'Caveat', cursive;
+    font-size:1.6rem;
+    color:var(--coral);
+    display:inline-block;
+    transform:rotate(-3deg);
+    margin-bottom:6px;
+  }
+
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:clamp(2.2rem, 6vw, 3.4rem);
+    line-height:1.15;
+    color:var(--ink);
+    margin-bottom:14px;
+  }
+  h1.small{ font-size:clamp(1.8rem,5vw,2.4rem); }
+  h1 em{
+    font-style:italic;
+    color:var(--coral);
+  }
+
+  p.sub{
+    font-size:1.05rem;
+    color:var(--plum);
+    margin-bottom:36px;
+    line-height:1.5;
+  }
+
+  /* ---------- buttons row (page 1) ---------- */
+  .choices{
+    display:flex;
+    gap:20px;
+    justify-content:center;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+
+  .btn{
+    font-family:'Outfit', sans-serif;
+    font-weight:600;
+    font-size:1.05rem;
+    padding:16px 38px;
+    border-radius:999px;
+    border:none;
+    cursor:pointer;
+    transition:transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .btn-yes{
+    background:var(--coral);
+    color:var(--cream);
+    box-shadow:0 10px 24px rgba(242,99,125,0.35);
+  }
+  .btn-yes:hover{
+    transform:translateY(-2px) scale(1.04);
+    box-shadow:0 14px 30px rgba(242,99,125,0.45);
+  }
+
+  .btn-secondary{
+    background:var(--coral);
+    color:var(--cream);
+    box-shadow:0 10px 24px rgba(242,99,125,0.3);
+  }
+  .btn-secondary:hover{ transform:translateY(-2px); }
+  .btn-secondary:disabled{
+    opacity:0.4;
+    cursor:not-allowed;
+    transform:none;
+  }
+
+  .btn-no{
+    background:transparent;
+    color:var(--plum);
+    border:2px solid var(--plum);
+    position:fixed;
+    z-index:5;
+  }
+
+  /* placeholder to keep layout height stable before JS positions the real button */
+  .no-ghost{
+    padding:16px 38px;
+    font-size:1.05rem;
+    font-weight:600;
+    visibility:hidden;
+    border:2px solid transparent;
+  }
+
+  .yes-scale{
+    display:inline-block;
+    transition:transform 0.25s ease;
+  }
+
+  .hint{
+    margin-top:26px;
+    font-family:'Caveat', cursive;
+    font-size:1.25rem;
+    color:var(--plum);
+    opacity:0.75;
+    min-height:1.6em;
+  }
+
+  /* ---------- page 2 : activities ---------- */
+  .grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:18px;
+    margin-top:8px;
+    text-align:left;
+  }
+  @media (max-width:560px){
+    .grid{ grid-template-columns:1fr; }
+  }
+
+  .option{
+    background:#fff;
+    border:2px solid rgba(107,78,113,0.12);
+    border-radius:20px;
+    padding:22px 20px;
+    cursor:pointer;
+    transition:transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    position:relative;
+    overflow:hidden;
+  }
+  .option:hover{
+    transform:translateY(-4px);
+    border-color:var(--coral);
+    box-shadow:0 14px 28px rgba(107,78,113,0.15);
+  }
+  .option .tag{
+    font-family:'Caveat', cursive;
+    font-size:1.15rem;
+    color:var(--coral);
+    display:block;
+    margin-bottom:4px;
+  }
+  .option h3{
+    font-family:'Fraunces', serif;
+    font-size:1.25rem;
+    font-weight:600;
+    margin-bottom:6px;
+  }
+  .option p{
+    font-size:0.92rem;
+    color:var(--plum);
+    line-height:1.4;
+  }
+  .option .emoji{
+    font-size:1.6rem;
+    display:block;
+    margin-bottom:10px;
+  }
+
+  /* ---------- page cinema detail ---------- */
+  .film-choice{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    text-align:left;
+    margin-bottom:28px;
+  }
+  .film-option{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    background:#fff;
+    border:2px solid rgba(107,78,113,0.15);
+    border-radius:16px;
+    padding:16px 18px;
+    cursor:pointer;
+    transition:border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .film-option.selected{
+    border-color:var(--coral);
+    box-shadow:0 8px 20px rgba(242,99,125,0.18);
+  }
+  .film-option input[type="radio"]{
+    width:18px; height:18px;
+    accent-color:var(--coral);
+  }
+  .film-option .film-label{
+    font-weight:600;
+    font-size:1rem;
+  }
+  .film-option .film-sub{
+    font-size:0.85rem;
+    color:var(--plum);
+  }
+  .film-other-input{
+    margin-top:8px;
+    width:100%;
+    padding:10px 14px;
+    border-radius:10px;
+    border:2px solid rgba(107,78,113,0.2);
+    font-family:'Outfit', sans-serif;
+    font-size:0.95rem;
+    display:none;
+  }
+  .film-other-input.visible{ display:block; }
+
+  /* ---------- page map (Claix) ---------- */
+  #mapEl{
+    width:100%;
+    height:340px;
+    border-radius:20px;
+    overflow:hidden;
+    border:2px solid rgba(107,78,113,0.15);
+    margin-bottom:18px;
+  }
+  .map-status{
+    font-family:'Caveat', cursive;
+    font-size:1.2rem;
+    color:var(--coral);
+    margin-bottom:18px;
+    min-height:1.6em;
+  }
+
+  /* ---------- page schedule ---------- */
+  .schedule-form{
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    text-align:left;
+    margin-bottom:30px;
+  }
+  .field label{
+    display:block;
+    font-family:'Caveat', cursive;
+    font-size:1.15rem;
+    color:var(--coral);
+    margin-bottom:4px;
+  }
+  .field input{
+    width:100%;
+    padding:12px 14px;
+    border-radius:12px;
+    border:2px solid rgba(107,78,113,0.2);
+    font-family:'Outfit', sans-serif;
+    font-size:1rem;
+  }
+  .time-row{
+    display:flex;
+    gap:14px;
+  }
+  .time-row .field{ flex:1; }
+
+  /* ---------- page confirmation ---------- */
+  .confirm-emoji{
+    font-size:3.4rem;
+    margin-bottom:8px;
+    display:block;
+    animation:pop 0.5s ease;
+  }
+  @keyframes pop{
+    0%{ transform:scale(0); }
+    60%{ transform:scale(1.15); }
+    100%{ transform:scale(1); }
+  }
+  .chosen-name{
+    color:var(--coral);
+  }
+  .confirm-details{
+    background:#fff;
+    border-radius:16px;
+    padding:18px 22px;
+    text-align:left;
+    margin:18px 0 28px;
+    border:2px solid rgba(107,78,113,0.12);
+  }
+  .confirm-details div{
+    display:flex;
+    justify-content:space-between;
+    padding:6px 0;
+    font-size:0.95rem;
+    border-bottom:1px dashed rgba(107,78,113,0.15);
+  }
+  .confirm-details div:last-child{ border-bottom:none; }
+  .confirm-details span.label{ color:var(--plum); }
+  .confirm-details span.value{ font-weight:600; text-align:right; }
+
+  .restart{
+    margin-top:8px;
+    background:none;
+    border:none;
+    color:var(--plum);
+    text-decoration:underline;
+    cursor:pointer;
+    font-family:'Outfit', sans-serif;
+    font-size:0.95rem;
+  }
+
+  /* small floating hearts burst on yes */
+  .burst-heart{
+    position:fixed;
+    z-index:6;
+    font-size:1.4rem;
+    pointer-events:none;
+    animation:burst 1.1s ease-out forwards;
+  }
+  @keyframes burst{
+    0%{ transform:translate(0,0) scale(0.6) rotate(0deg); opacity:1; }
+    100%{ transform:translate(var(--dx), var(--dy)) scale(1.2) rotate(var(--rot)); opacity:0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="sky"></div>
+
+<!-- PAGE 1 : LA QUESTION -->
+<section class="page active" id="page-ask">
+  <div class="card">
+    <span class="eyebrow">une petite question...</span>
+    <h1>Veux-tu sortir<br>avec moi <em>en date</em> ?</h1>
+    <p class="sub">Promis, je n'ai posé la question à personne d'autre. Prends ton temps... enfin, le bouton "non" risque de ne pas t'en laisser.</p>
+
+    <div class="choices">
+      <button class="btn btn-yes yes-scale" id="btnYes" onclick="goTo('page-activity')">Oui, avec plaisir</button>
+      <span class="no-ghost">Non merci</span>
+    </div>
+    <div class="hint" id="hint"></div>
+  </div>
+</section>
+
+<!-- le vrai bouton Non, positionné en fixed par le JS -->
+<button class="btn btn-no" id="btnNo">Non merci</button>
+
+<!-- PAGE 2 : CHOIX DE L'ACTIVITÉ -->
+<section class="page" id="page-activity">
+  <div class="card" style="max-width:640px;">
+    <span class="eyebrow">très bon choix</span>
+    <h1 style="font-size:clamp(1.9rem,5vw,2.6rem);">Et pour notre date,<br>on fait <em>quoi</em> ?</h1>
+    <p class="sub">Choisis l'option qui te fait le plus sourire.</p>
+
+    <div class="grid">
+      <div class="option" onclick="pickActivity('Pique-nique au parc de la Bâtie')">
+        <span class="emoji">🧺</span>
+        <span class="tag">plan doux</span>
+        <h3>Pique-nique au parc de la Bâtie</h3>
+        <p>Un plaid, du fromage, la vue sur Grenoble et zéro raison de se presser.</p>
+      </div>
+
+      <div class="option" onclick="pickActivity('Cinéma')">
+        <span class="emoji">🎬</span>
+        <span class="tag">plan classique</span>
+        <h3>Cinéma</h3>
+        <p>Popcorn à partager, lumières qui s'éteignent, et une excuse pour te tenir la main.</p>
+      </div>
+
+      <div class="option" onclick="pickActivity('Regarder le coucher de soleil')">
+        <span class="emoji">🌇</span>
+        <span class="tag">plan calme</span>
+        <h3>Regarder le coucher de soleil</h3>
+        <p>On trouve un coin tranquille, on s'assoit, et on regarde le ciel changer de couleur.</p>
+      </div>
+
+      <div class="option" onclick="pickActivity('Sortie à Claix')">
+        <span class="emoji">🛼</span>
+        <span class="tag">plan simple</span>
+        <h3>Sortie à Claix</h3>
+        <p>Un truc sympa et faisable à 15 ans, juste à côté de chez toi.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PAGE 2b : CHOIX DU FILM (si cinéma) -->
+<section class="page" id="page-cinema-detail">
+  <div class="card">
+    <span class="eyebrow">côté cinéma</span>
+    <h1 class="small">On regarde <em>quoi</em> ?</h1>
+    <p class="sub">Choisis un film, ou écris celui que tu veux voir.</p>
+
+    <div class="film-choice">
+      <label class="film-option" id="filmOptOdyssey">
+        <input type="radio" name="film" value="Odyssey" onchange="onFilmChange()">
+        <div>
+          <div class="film-label">Odyssey</div>
+          <div class="film-sub">celui dont tout le monde parle en ce moment</div>
+        </div>
+      </label>
+
+      <label class="film-option" id="filmOptOther">
+        <input type="radio" name="film" value="autre" onchange="onFilmChange()">
+        <div style="width:100%;">
+          <div class="film-label">Autre</div>
+          <div class="film-sub">dis-moi lequel</div>
+          <input type="text" id="filmOtherInput" class="film-other-input" placeholder="Le nom du film..." oninput="onFilmOtherInput()">
+        </div>
+      </label>
+    </div>
+
+    <button class="btn btn-secondary" id="filmNextBtn" disabled onclick="confirmFilmChoice()">Continuer</button>
+  </div>
+</section>
+
+<!-- PAGE 2c : CARTE DE CLAIX (coucher de soleil / sortie à Claix) -->
+<section class="page" id="page-map">
+  <div class="card wide">
+    <span class="eyebrow">à Claix</span>
+    <h1 class="small" id="mapTitle">Où est-ce qu'on va ?</h1>
+    <p class="sub" id="mapSub">Clique sur la carte à l'endroit où tu as envie d'aller.</p>
+
+    <div id="mapEl"></div>
+    <div class="map-status" id="mapStatus">Aucun endroit choisi pour l'instant.</div>
+
+    <button class="btn btn-secondary" id="mapNextBtn" disabled onclick="confirmMapChoice()">Continuer</button>
+  </div>
+</section>
+
+<!-- PAGE 3 : CALENDRIER -->
+<section class="page" id="page-schedule">
+  <div class="card">
+    <span class="eyebrow">dernière étape</span>
+    <h1 class="small">On se voit <em>quand</em> ?</h1>
+    <p class="sub">Choisis une date et un créneau qui t'arrangent.</p>
+
+    <div class="schedule-form">
+      <div class="field">
+        <label for="dateInput">Date</label>
+        <input type="date" id="dateInput" oninput="checkSchedule()">
+      </div>
+      <div class="time-row">
+        <div class="field">
+          <label for="startInput">De</label>
+          <input type="time" id="startInput" oninput="checkSchedule()">
+        </div>
+        <div class="field">
+          <label for="endInput">À</label>
+          <input type="time" id="endInput" oninput="checkSchedule()">
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-secondary" id="scheduleNextBtn" disabled onclick="confirmSchedule()">Valider notre date</button>
+  </div>
+</section>
+
+<!-- PAGE 4 : CONFIRMATION -->
+<section class="page" id="page-confirm">
+  <div class="card">
+    <span class="confirm-emoji">💌</span>
+    <span class="eyebrow">c'est noté</span>
+    <h1 class="small">Rendez-vous pris,<br><span class="chosen-name" id="chosenActivity"></span></h1>
+
+    <div class="confirm-details" id="confirmDetails"></div>
+
+    <p class="sub" style="margin-bottom:8px;">Il ne te reste plus qu'à choisir ta tenue.</p>
+    <button class="restart" onclick="restart()">tout recommencer</button>
+  </div>
+</section>
+
+<script>
+  // ---------- ambient floating hearts/stars ----------
+  const sky = document.getElementById('sky');
+  const symbols = ['♥','✦','♡','✧'];
+  for(let i=0;i<16;i++){
+    const el = document.createElement('span');
+    el.className = 'drift';
+    el.textContent = symbols[Math.floor(Math.random()*symbols.length)];
+    el.style.left = Math.random()*100 + '%';
+    el.style.fontSize = (14 + Math.random()*18) + 'px';
+    el.style.animationDuration = (10 + Math.random()*14) + 's';
+    el.style.animationDelay = (Math.random()*10) + 's';
+    sky.appendChild(el);
+  }
+
+  // ---------- state ----------
+  const state = {
+    activity: '',
+    detail: '',      // film choisi OU lieu choisi sur la carte
+    date: '',
+    start: '',
+    end: ''
+  };
+
+  // ---------- page navigation ----------
+  function goTo(id){
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    window.scrollTo(0,0);
+    syncNoButtonVisibility();
+  }
+
+  // ---------- le fameux bouton "Non" ----------
+  const btnNo = document.getElementById('btnNo');
+  const hint = document.getElementById('hint');
+  const excuses = [
+    "trop lente !",
+    "raté de peu...",
+    "il ne veut pas se laisser attraper",
+    "essaie encore ;)",
+    "presque !",
+    "ce bouton a bien compris la réponse qu'il veut te voir donner"
+  ];
+  let dodgeCount = 0;
+
+  function placeButtonRandomly(){
+    const margin = 24;
+    const w = btnNo.offsetWidth || 150;
+    const h = btnNo.offsetHeight || 54;
+    const maxX = window.innerWidth - w - margin;
+    const maxY = window.innerHeight - h - margin;
+    const x = margin + Math.random() * Math.max(maxX - margin, 10);
+    const y = margin + Math.random() * Math.max(maxY - margin, 10);
+    btnNo.style.left = x + 'px';
+    btnNo.style.top = y + 'px';
+  }
+
+  function initNoButton(){
+    const yesBtn = document.getElementById('btnYes');
+    const rect = yesBtn.getBoundingClientRect();
+    btnNo.style.left = (rect.right + 20) + 'px';
+    btnNo.style.top = rect.top + 'px';
+  }
+
+  function dodge(){
+    dodgeCount++;
+    placeButtonRandomly();
+    hint.textContent = excuses[Math.min(dodgeCount-1, excuses.length-1)];
+    const yesBtn = document.getElementById('btnYes');
+    const scale = Math.min(1 + dodgeCount * 0.04, 1.5);
+    yesBtn.style.transform = 'scale(' + scale + ')';
+  }
+
+  btnNo.addEventListener('mouseenter', dodge);
+  btnNo.addEventListener('click', (e) => { e.preventDefault(); dodge(); });
+  btnNo.addEventListener('touchstart', (e) => { e.preventDefault(); dodge(); }, {passive:false});
+
+  window.addEventListener('resize', () => {
+    if(document.getElementById('page-ask').classList.contains('active')) placeButtonRandomly();
+  });
+
+  function syncNoButtonVisibility(){
+    const askActive = document.getElementById('page-ask').classList.contains('active');
+    btnNo.style.display = askActive ? 'block' : 'none';
+  }
+  window.addEventListener('load', () => { initNoButton(); syncNoButtonVisibility(); });
+
+  // little heart burst when "oui" clicked
+  document.getElementById('btnYes').addEventListener('click', (e) => {
+    const rect = e.target.getBoundingClientRect();
+    for(let i=0;i<14;i++){
+      const h = document.createElement('span');
+      h.className = 'burst-heart';
+      h.textContent = ['💗','✨','💕'][Math.floor(Math.random()*3)];
+      h.style.left = (rect.left + rect.width/2) + 'px';
+      h.style.top = (rect.top + rect.height/2) + 'px';
+      const angle = Math.random()*Math.PI*2;
+      const dist = 80 + Math.random()*120;
+      h.style.setProperty('--dx', Math.cos(angle)*dist + 'px');
+      h.style.setProperty('--dy', Math.sin(angle)*dist + 'px');
+      h.style.setProperty('--rot', (Math.random()*160-80) + 'deg');
+      document.body.appendChild(h);
+      setTimeout(() => h.remove(), 1200);
+    }
+  });
+
+  // ---------- choix de l'activité ----------
+  function pickActivity(name){
+    state.activity = name;
+    state.detail = '';
+
+    if(name === 'Cinéma'){
+      resetFilmPage();
+      goTo('page-cinema-detail');
+    } else if(name === 'Regarder le coucher de soleil' || name === 'Sortie à Claix'){
+      openMapPage(name);
+    } else {
+      goTo('page-schedule');
+    }
+  }
+
+  // ---------- page cinéma ----------
+  function resetFilmPage(){
+    document.querySelectorAll('input[name="film"]').forEach(r => r.checked = false);
+    document.getElementById('filmOptOdyssey').classList.remove('selected');
+    document.getElementById('filmOptOther').classList.remove('selected');
+    document.getElementById('filmOtherInput').classList.remove('visible');
+    document.getElementById('filmOtherInput').value = '';
+    document.getElementById('filmNextBtn').disabled = true;
+  }
+
+  function onFilmChange(){
+    const val = document.querySelector('input[name="film"]:checked')?.value;
+    document.getElementById('filmOptOdyssey').classList.toggle('selected', val === 'Odyssey');
+    document.getElementById('filmOptOther').classList.toggle('selected', val === 'autre');
+    const otherInput = document.getElementById('filmOtherInput');
+    otherInput.classList.toggle('visible', val === 'autre');
+
+    if(val === 'Odyssey'){
+      document.getElementById('filmNextBtn').disabled = false;
+    } else if(val === 'autre'){
+      document.getElementById('filmNextBtn').disabled = otherInput.value.trim() === '';
+      otherInput.focus();
+    }
+  }
+
+  function onFilmOtherInput(){
+    const val = document.querySelector('input[name="film"]:checked')?.value;
+    if(val === 'autre'){
+      document.getElementById('filmNextBtn').disabled = document.getElementById('filmOtherInput').value.trim() === '';
+    }
+  }
+
+  function confirmFilmChoice(){
+    const val = document.querySelector('input[name="film"]:checked')?.value;
+    if(val === 'Odyssey'){
+      state.detail = 'Odyssey';
+    } else {
+      state.detail = document.getElementById('filmOtherInput').value.trim();
+    }
+    goTo('page-schedule');
+  }
+
+  // ---------- page carte de Claix ----------
+  let map, marker;
+  const CLAIX_CENTER = [45.1263, 5.6522]; // Claix, Isère
+
+  function openMapPage(activityName){
+    document.getElementById('mapTitle').textContent =
+      activityName === 'Regarder le coucher de soleil' ? "D'où on regarde ?" : "Où est-ce qu'on va ?";
+    document.getElementById('mapSub').textContent =
+      "Clique sur la carte de Claix, à l'endroit où tu as envie d'aller.";
+    document.getElementById('mapStatus').textContent = "Aucun endroit choisi pour l'instant.";
+    document.getElementById('mapNextBtn').disabled = true;
+    state.detail = '';
+
+    goTo('page-map');
+
+    // le conteneur doit être visible avant d'initialiser Leaflet
+    setTimeout(() => {
+      if(!map){
+        map = L.map('mapEl').setView(CLAIX_CENTER, 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap',
+          maxZoom: 18
+        }).addTo(map);
+
+        map.on('click', (e) => {
+          const lat = e.latlng.lat.toFixed(5);
+          const lng = e.latlng.lng.toFixed(5);
+          if(marker){ marker.setLatLng(e.latlng); }
+          else { marker = L.marker(e.latlng).addTo(map); }
+          state.detail = lat + ', ' + lng;
+          document.getElementById('mapStatus').textContent = '📍 Endroit choisi !';
+          document.getElementById('mapNextBtn').disabled = false;
+        });
+      } else {
+        map.invalidateSize();
+        if(marker){ map.removeLayer(marker); marker = null; }
+      }
+    }, 50);
+  }
+
+  function confirmMapChoice(){
+    goTo('page-schedule');
+  }
+
+  // ---------- page calendrier ----------
+  function checkSchedule(){
+    const date = document.getElementById('dateInput').value;
+    const start = document.getElementById('startInput').value;
+    const end = document.getElementById('endInput').value;
+    document.getElementById('scheduleNextBtn').disabled = !(date && start && end);
+  }
+
+  function confirmSchedule(){
+    state.date = document.getElementById('dateInput').value;
+    state.start = document.getElementById('startInput').value;
+    state.end = document.getElementById('endInput').value;
+    renderConfirmation();
+    goTo('page-confirm');
+  }
+
+  // ---------- confirmation ----------
+  function formatDate(iso){
+    if(!iso) return '';
+    const d = new Date(iso + 'T00:00:00');
+    return d.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' });
+  }
+
+  function renderConfirmation(){
+    document.getElementById('chosenActivity').textContent = state.activity;
+
+    const rows = [];
+    if(state.activity === 'Cinéma' && state.detail){
+      rows.push(['Film', state.detail]);
+    }
+    if((state.activity === 'Regarder le coucher de soleil' || state.activity === 'Sortie à Claix') && state.detail){
+      rows.push(['Lieu (Claix)', state.detail]);
+    }
+    rows.push(['Date', formatDate(state.date)]);
+    rows.push(['Horaire', state.start + ' — ' + state.end]);
+
+    const container = document.getElementById('confirmDetails');
+    container.innerHTML = rows.map(([label, value]) =>
+      `<div><span class="label">${label}</span><span class="value">${value}</span></div>`
+    ).join('');
+  }
+
+  function restart(){
+    state.activity = '';
+    state.detail = '';
+    state.date = '';
+    state.start = '';
+    state.end = '';
+    document.getElementById('dateInput').value = '';
+    document.getElementById('startInput').value = '';
+    document.getElementById('endInput').value = '';
+    document.getElementById('scheduleNextBtn').disabled = true;
+    goTo('page-activity');
+  }
+</script>
+</body>
+</html>
